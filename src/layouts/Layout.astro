@@ -1,4 +1,6 @@
 ---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
 import '../styles/global.css';
 import InterruptorDeTema from '../components/InterruptorDeTema.astro';
 import { SCRIPT_DEL_TEMA } from '../lib/tema';
@@ -25,11 +27,22 @@ const { titulo, descripcion } = Astro.props;
     <script is:inline set:html={SCRIPT_DEL_TEMA} />
   </head>
   <body class="flex min-h-dvh flex-col bg-fondo text-texto antialiased">
-    <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+    <header class="border-b border-borde">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
+        <a href="/" class="font-display text-xl font-bold text-texto no-underline">
+          Demo Sección A <span class="font-medium text-tenue">· TDR</span>
+        </a>
+        <slot name="cabecera" />
+      </div>
+    </header>
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
       <slot />
     </main>
     <footer class="border-t border-borde">
-      <div class="mx-auto flex max-w-5xl justify-end px-4 py-4">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 text-sm text-tenue">
+        <p>
+          Datos: Contrataciones Abiertas del OECE (CC BY 4.0) y las Bases publicadas en el SEACE.
+        </p>
         <InterruptorDeTema />
       </div>
     </footer>
