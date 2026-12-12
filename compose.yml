@@ -1,0 +1,44 @@
+name: demo-seccion-a
+
+# El único compose que sale al VPS de MixelNodes (/srv/apps/demo-seccion-a/). Sin `.env`: la web es
+# estática y no lleva secretos. El deploy reemplaza ${IMAGEN_COMMIT:-latest} por el sha del
+# commit; en local queda `latest`, la que construye compose.override.yml.
+
+services:
+  web:
+    image: ghcr.io/nahumfgz/demo-seccion-a:${IMAGEN_COMMIT:-latest}
+    # Caddy apunta a este nombre (red `proxy`, compartida con los otros proyectos del VPS).
+    container_name: demo-seccion-a
+    restart: unless-stopped
+    # Todo de solo lectura salvo /tmp, en memoria (ahí escribe nginx).
+    read_only: true
+    tmpfs: [/tmp]
+    stop_grace_period: 10s
+    # Techos para convivir en el VPS (reglas en caddy-mixel-vps-config/CLAUDE.md): nginx con un
+    # worker sirviendo archivos usa pocos MB. Al llegar al techo se reinicia y no les quita a los
+    # otros; memswap igual, para que no siga vivo y lento contra la swap del servidor.
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.5
+    pids_limit: 32
+    # Sin privilegios: escucha en 3000 y no necesita ninguna capacidad del kernel.
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+    # La imagen trae el wget de busybox. 127.0.0.1 y no localhost, que en Alpine puede resolver a
+    # ::1. Es lo que espera el `up --wait` del deploy.
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:3000/version']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    expose:
+      - '3000'
+    networks: [proxy]
+
+networks:
+  proxy:
+    external: true

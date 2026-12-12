@@ -1,0 +1,74 @@
+---
+// Claro, Oscuro o Automático (sigue al celular o a la computadora), al pie de cada página. Lo
+// elegido se guarda en localStorage y se pinta con la misma función del script del <head>.
+const TEMAS = [
+  { id: 'light', etiqueta: 'Claro' },
+  { id: 'dark', etiqueta: 'Oscuro' },
+  { id: 'system', etiqueta: 'Automático' },
+];
+---
+
+<div
+  role="radiogroup"
+  aria-label="Tema"
+  class="inline-flex overflow-hidden rounded-lg border border-borde text-sm"
+  data-interruptor-de-tema
+>
+  {TEMAS.map(({ id, etiqueta }) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked="false"
+      data-tema={id}
+      class="px-3 py-1.5 text-tenue transition-colors hover:text-texto aria-checked:bg-acento aria-checked:text-sobre-acento"
+    >
+      {etiqueta}
+    </button>
+  ))}
+</div>
+
+<script>
+  import {
+    aplicarTemaGuardado,
+    CLAVE_DEL_TEMA,
+    CONSULTA_OSCURO,
+    leerEleccion,
+    type EleccionDeTema,
+  } from '../lib/tema';
+
+  function leerGuardado(): EleccionDeTema {
+    try {
+      return leerEleccion(localStorage.getItem(CLAVE_DEL_TEMA));
+    } catch {
+      return 'system';
+    }
+  }
+
+  function marcar(eleccion: EleccionDeTema) {
+    document.querySelectorAll<HTMLButtonElement>('[data-tema]').forEach((boton) => {
+      boton.setAttribute('aria-checked', String(boton.dataset.tema === eleccion));
+    });
+  }
+
+  function elegir(eleccion: EleccionDeTema) {
+    try {
+      if (eleccion === 'system') localStorage.removeItem(CLAVE_DEL_TEMA);
+      else localStorage.setItem(CLAVE_DEL_TEMA, eleccion);
+    } catch {
+      // Sin localStorage, el cambio vale solo hasta recargar.
+    }
+    aplicarTemaGuardado(CLAVE_DEL_TEMA);
+    marcar(eleccion);
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-tema]').forEach((boton) => {
+    boton.addEventListener('click', () => elegir(leerEleccion(boton.dataset.tema ?? null)));
+  });
+
+  // En Automático, sigue al sistema si cambia con la página abierta.
+  matchMedia(CONSULTA_OSCURO).addEventListener('change', () => {
+    if (leerGuardado() === 'system') aplicarTemaGuardado(CLAVE_DEL_TEMA);
+  });
+
+  marcar(leerGuardado());
+</script>

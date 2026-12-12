@@ -1,0 +1,11 @@
+**/node_modules
+dist
+dist-version.json
+.astro
+.git
+.github
+.claude
+.vscode
+**/.env
+**/.env.*
+*.log
