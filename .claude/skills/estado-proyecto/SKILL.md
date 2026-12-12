@@ -16,10 +16,10 @@ Es el único lugar donde está; se pone al día al cerrar cada cambio (skill
 - **Fase:** la demo inicial del catálogo de TDR (propuesta A + B del lienzo de diseño).
 - **En curso:** `feat/catalogo-tdr` (worktree del agente): `scripts/tdr/`, que descarga las
   Bases y arma los JSON de lo que viene en texto; sin unir.
-- **Sigue:** sumar los JSON armados desde capturas (PROMPERÚ, Red de Salud Jauja, EGESUR,
-  Jorge Basadre, SEDA Huánuco y MINSA) hasta llegar a 10 procesos, y unir el script.
-- **Producción:** v0.1.0 en `https://secciona.gaaato.com` (release `3260b04`, 2026-12-11): la
-  base, con el título y la fecha del build.
+- **Sigue:** unir el script a `dev` y decidir si se agrega OCR: de 17 Bases bajadas, solo 4
+  traían el TDR en texto.
+- **Producción:** v0.2.0 en `https://secciona.gaaato.com` (release `e4e7787`, 2026-12-11): el
+  catálogo de TDR con los tres primeros procesos.
 - **Vence:** el `GHCR_TOKEN` del repo, el **2027-01-10**: renovarlo antes (skill despliegue,
   `references/secrets.md`), o el deploy falla en el `docker login`.
 
@@ -30,7 +30,8 @@ Un renglón por página o pieza, con lo que el visitante ve hoy.
 - **Base:** Astro estático, sin backend, con Tailwind v4 y los tokens de color de
   `src/styles/global.css`; el layout (`src/layouts/Layout.astro`) con el tema Claro, Oscuro o
   Automático al pie de cada página; las fechas de Lima (`src/lib/fecha.ts`).
-- **Catálogo** (`/`): los procesos de `src/content/tdr/*.json` (colección con su contrato en
+- **Catálogo** (`/`): 10 procesos (4 armados por script desde el texto, 6 transcritos de
+  capturas de las Bases escaneadas), los de `src/content/tdr/*.json` (colección con su contrato en
   `src/content.config.ts`), filtrables por palabra clave, objeto y departamento, con el «TDR en
   corto» del elegido. Formato de soles, fechas y páginas en `src/lib/tdr.ts`.
 - **Ficha** (`/tdr/<id>/`): el resumen, las secciones 3.1 a 3.5 del capítulo III con sus
