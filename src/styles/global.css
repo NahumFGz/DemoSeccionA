@@ -11,6 +11,8 @@
 /* Los colores van con estos tokens (`bg-fondo`, `text-texto`, `border-borde`…), que cambian solos
    con el tema: nunca `dark:` con un color suelto. Un color nuevo entra acá, con su par oscuro. */
 @theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', sans-serif;
   --color-fondo: #ffffff;
   --color-superficie: #f4f4f5;
   --color-texto: #18181b;

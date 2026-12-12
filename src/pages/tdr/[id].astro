@@ -1,0 +1,144 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import { fechaCorta, nombreDeCategoria, paginas, valorEstimado } from '../../lib/tdr';
+
+export async function getStaticPaths() {
+  const procesos = await getCollection('tdr');
+  return procesos.map(({ data }) => ({ params: { id: data.id }, props: { p: data } }));
+}
+
+const { p } = Astro.props;
+
+const RESUMEN = [
+  ['plazo', 'Plazo'],
+  ['lugar', 'Lugar'],
+  ['formaDePago', 'Forma de pago'],
+  ['experiencia', 'Experiencia'],
+] as const;
+
+// El ancla de cada sección: «3.4» → «s-3-4».
+const ancla = (numero: string, i: number) => `s-${numero.replace(/\W+/g, '-')}-${i}`;
+const secciones = p.secciones.map((s, i) => ({ ...s, ancla: ancla(s.numero, i) }));
+const hayCapturas = p.secciones.some((s) => s.calidad === 'captura');
+---
+
+<Layout titulo={`${p.objeto} · TDR`} descripcion={`Términos de referencia de ${p.nomenclatura}.`}>
+  <a slot="cabecera" href="/" class="text-sm text-tenue no-underline hover:text-texto">
+    Volver al catálogo
+  </a>
+  <div class="flex flex-wrap items-start gap-8">
+    <article class="min-w-0 flex-[999_1_600px] space-y-7">
+      <div class="space-y-3">
+        <div class="flex flex-wrap gap-2 text-[13px]">
+          <span class="rounded-full bg-acento/10 px-2.5 py-1 font-semibold text-acento">
+            {nombreDeCategoria(p.categoria)}
+          </span>
+          <span class="rounded-full bg-superficie px-2.5 py-1">{p.procedimiento}</span>
+          <span class="rounded-full bg-superficie px-2.5 py-1">{p.nomenclatura}</span>
+        </div>
+        <h1 class="font-display text-3xl leading-tight font-bold tracking-tight sm:text-4xl">
+          {p.objeto}
+        </h1>
+        <p class="text-tenue">
+          {p.entidad}
+          {p.departamento && ` · ${p.departamento}`}
+        </p>
+      </div>
+
+      <dl class="grid gap-x-6 gap-y-4 rounded-xl bg-superficie p-5 text-sm sm:grid-cols-2">
+        {RESUMEN.map(([campo, etiqueta]) => (
+          <div>
+            <dt class="text-xs tracking-wide text-tenue uppercase">{etiqueta}</dt>
+            <dd class:list={['mt-1', { 'text-tenue': p.resumen[campo] === null }]}>
+              {p.resumen[campo] ?? 'No lo indica'}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div class="space-y-6">
+        <h2 class="font-display text-2xl font-bold">Términos de referencia</h2>
+        {secciones.map((s) => (
+          <section
+            id={s.ancla}
+            class:list={[
+              'space-y-1.5',
+              s.nivel === 1 ? 'border-t border-borde pt-5' : 'ml-4 border-l-2 border-borde pl-4',
+            ]}
+          >
+            {s.nivel === 1 ? (
+              <h3 class="text-[17px] font-semibold">
+                {s.numero}. {s.titulo}
+              </h3>
+            ) : (
+              <h4 class="font-semibold">
+                {s.numero}. {s.titulo}
+              </h4>
+            )}
+            {s.texto && <p class="leading-relaxed whitespace-pre-line">{s.texto}</p>}
+            {!s.texto && s.calidad === 'imagen' && (
+              <p class="text-tenue">
+                Esta sección viene como imagen en las Bases: mírala en el PDF.
+              </p>
+            )}
+            {paginas(s.paginaInicio, s.paginaFin) && (
+              <p class="text-[13px] text-tenue">
+                {paginas(s.paginaInicio, s.paginaFin)} de las Bases
+              </p>
+            )}
+          </section>
+        ))}
+      </div>
+    </article>
+
+    <aside class="flex-[1_1_300px] space-y-4">
+      <div class="space-y-3.5 rounded-xl border border-borde bg-superficie p-5">
+        <dl class="space-y-3 text-sm">
+          <div>
+            <dt class="text-xs tracking-wide text-tenue uppercase">Valor estimado</dt>
+            <dd class="mt-1 font-display text-2xl font-bold">
+              {valorEstimado(p.valorEstimado, p.moneda)}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs tracking-wide text-tenue uppercase">Publicado</dt>
+            <dd class="mt-1 font-semibold">{fechaCorta(p.publicado)}</dd>
+          </div>
+          <div>
+            <dt class="text-xs tracking-wide text-tenue uppercase">Documento</dt>
+            <dd class="mt-1 font-semibold">
+              {p.documento.titulo ?? 'Bases'}
+              {p.documento.paginas && ` · ${p.documento.paginas} páginas`}
+            </dd>
+          </div>
+        </dl>
+        <a
+          href={p.documento.url}
+          rel="noopener"
+          class="block rounded-lg bg-acento px-4 py-3 text-center font-semibold text-sobre-acento no-underline"
+        >
+          Descargar las Bases del SEACE
+        </a>
+      </div>
+      <nav
+        aria-label="Secciones del TDR"
+        class="space-y-2.5 rounded-xl border border-borde p-5 text-sm"
+      >
+        <p class="text-xs tracking-wide text-tenue uppercase">Secciones</p>
+        {secciones
+          .filter((s) => s.nivel === 1)
+          .map((s) => (
+            <a href={`#${s.ancla}`} class="block text-acento no-underline hover:underline">
+              {s.numero}. {s.titulo}
+            </a>
+          ))}
+      </nav>
+      <p class="text-[13px] leading-normal text-tenue">
+        Sacado del capítulo III de las Bases que publicó la entidad.
+        {hayCapturas && ' Parte del texto se transcribió de páginas escaneadas.'}
+        Ante cualquier duda, manda el documento original.
+      </p>
+    </aside>
+  </div>
+</Layout>

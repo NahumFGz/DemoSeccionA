@@ -1,11 +1,219 @@
 ---
+import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
-import { fechaEnPalabras } from '../lib/fecha';
+import { fechaCorta, nombreDeCategoria, normalizar, valorEstimado } from '../lib/tdr';
+
+// Los más recientes primero.
+const procesos = (await getCollection('tdr'))
+  .map(({ data }) => data)
+  .sort((a, b) => Date.parse(b.publicado) - Date.parse(a.publicado));
+
+const departamentos = [
+  ...new Set(procesos.map((p) => p.departamento).filter((d) => d !== null)),
+].sort((a, b) => a.localeCompare(b, 'es'));
+const categorias = [...new Set(procesos.map((p) => p.categoria))];
+
+const RESUMEN = [
+  ['plazo', 'Plazo'],
+  ['lugar', 'Lugar'],
+  ['formaDePago', 'Forma de pago'],
+  ['experiencia', 'Experiencia'],
+] as const;
 ---
 
-<Layout titulo="Demo Sección A">
-  <section class="space-y-4">
-    <h1 class="text-4xl font-bold tracking-tight">Demo Sección A</h1>
-    <p class="text-tenue">Actualizado el {fechaEnPalabras(new Date())}</p>
-  </section>
+<Layout
+  titulo="Términos de referencia, listos para leer"
+  descripcion="Procesos de contratación del Estado de 2026 con su TDR sacado de las Bases del SEACE."
+>
+  <div class="space-y-6">
+    <div class="space-y-2">
+      <h1 class="font-display text-4xl font-bold tracking-tight">
+        Términos de referencia, listos para leer
+      </h1>
+      <p class="text-tenue">
+        {procesos.length} procesos de servicios y consultorías de 2026, con el TDR sacado de sus
+        Bases.
+      </p>
+    </div>
+
+    <form class="flex flex-wrap items-end gap-3" data-filtros>
+      <label class="flex min-w-60 flex-[999_1_360px] flex-col gap-1.5 text-sm text-tenue">
+        Palabra clave
+        <input
+          type="search"
+          name="q"
+          placeholder="Por ejemplo: supervisión, mantenimiento, agua"
+          class="h-11 rounded-lg border border-borde bg-fondo px-3.5 text-base text-texto"
+        />
+      </label>
+      <label class="flex flex-[1_1_170px] flex-col gap-1.5 text-sm text-tenue">
+        Objeto
+        <select
+          name="categoria"
+          class="h-11 rounded-lg border border-borde bg-fondo px-3 text-base text-texto"
+        >
+          <option value="">Todos</option>
+          {categorias.map((c) => (
+            <option value={c}>{nombreDeCategoria(c)}</option>
+          ))}
+        </select>
+      </label>
+      <label class="flex flex-[1_1_170px] flex-col gap-1.5 text-sm text-tenue">
+        Departamento
+        <select
+          name="departamento"
+          class="h-11 rounded-lg border border-borde bg-fondo px-3 text-base text-texto"
+        >
+          <option value="">Todos</option>
+          {departamentos.map((d) => (
+            <option value={d}>{d}</option>
+          ))}
+        </select>
+      </label>
+    </form>
+
+    <div class="flex flex-wrap items-start gap-6">
+      <div class="min-w-0 flex-[999_1_560px] space-y-2.5">
+        <p class="text-sm text-tenue" aria-live="polite" data-conteo>
+          {procesos.length} resultados
+        </p>
+        <div class="overflow-x-auto rounded-xl border border-borde">
+          <table class="w-full text-sm">
+            <thead class="bg-superficie text-left text-xs tracking-wide text-tenue uppercase">
+              <tr>
+                <th scope="col" class="w-[48%] px-3.5 py-3">
+                  Proceso
+                </th>
+                <th scope="col" class="w-[22%] px-3.5 py-3">
+                  Entidad
+                </th>
+                <th scope="col" class="w-[16%] px-3.5 py-3 text-right">
+                  Valor estimado
+                </th>
+                <th scope="col" class="w-[14%] px-3.5 py-3">
+                  Publicado
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {procesos.map((p, i) => (
+                <tr
+                  class="border-t border-borde align-top data-elegido:bg-acento/10"
+                  data-fila={p.id}
+                  data-texto={normalizar(`${p.objeto} ${p.entidad} ${p.nomenclatura}`)}
+                  data-categoria={p.categoria}
+                  data-departamento={p.departamento ?? ''}
+                  data-elegido={i === 0 ? '' : undefined}
+                >
+                  <td class="px-3.5 py-3">
+                    <button
+                      type="button"
+                      class="text-left font-semibold text-texto hover:text-acento"
+                      aria-pressed={i === 0 ? 'true' : 'false'}
+                      data-elegir={p.id}
+                    >
+                      {p.objeto}
+                    </button>
+                    <div class="text-[13px] text-tenue">
+                      {nombreDeCategoria(p.categoria)} · {p.procedimiento} · {p.nomenclatura}
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-3">{p.entidad}</td>
+                  <td
+                    class:list={[
+                      'px-3.5 py-3 text-right whitespace-nowrap',
+                      { 'text-tenue': p.valorEstimado === null },
+                    ]}
+                  >
+                    {valorEstimado(p.valorEstimado, p.moneda)}
+                  </td>
+                  <td class="px-3.5 py-3">{fechaCorta(p.publicado)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="hidden px-3.5 py-6 text-center text-tenue" data-vacio>
+            Ningún proceso coincide. Prueba con otra palabra o quita un filtro.
+          </p>
+        </div>
+      </div>
+
+      {procesos.map((p, i) => (
+        <aside
+          class="flex-[1_1_340px] space-y-4 rounded-xl border border-borde bg-superficie p-5"
+          data-resumen={p.id}
+          hidden={i !== 0}
+        >
+          <div class="space-y-1">
+            <p class="text-xs tracking-wide text-tenue uppercase">TDR en corto</p>
+            <h2 class="font-display text-xl font-bold">{p.objeto}</h2>
+          </div>
+          <dl class="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2.5 text-sm">
+            {RESUMEN.map(([campo, etiqueta]) => (
+              <>
+                <dt class="text-tenue">{etiqueta}</dt>
+                <dd class:list={{ 'text-tenue': p.resumen[campo] === null }}>
+                  {p.resumen[campo] ?? 'No lo indica'}
+                </dd>
+              </>
+            ))}
+          </dl>
+          <a
+            href={`/tdr/${p.id}/`}
+            class="block rounded-lg bg-acento px-4 py-3 text-center font-semibold text-sobre-acento no-underline"
+          >
+            Leer el TDR completo
+          </a>
+        </aside>
+      ))}
+    </div>
+  </div>
 </Layout>
+
+<script>
+  import { normalizar } from '../lib/tdr';
+
+  const form = document.querySelector<HTMLFormElement>('[data-filtros]')!;
+  const filas = [...document.querySelectorAll<HTMLTableRowElement>('[data-fila]')];
+  const conteo = document.querySelector<HTMLElement>('[data-conteo]')!;
+  const vacio = document.querySelector<HTMLElement>('[data-vacio]')!;
+
+  function elegir(id: string) {
+    for (const fila of filas) {
+      const esta = fila.dataset.fila === id;
+      fila.toggleAttribute('data-elegido', esta);
+      fila.querySelector('[data-elegir]')?.setAttribute('aria-pressed', String(esta));
+    }
+    for (const resumen of document.querySelectorAll<HTMLElement>('[data-resumen]')) {
+      resumen.hidden = resumen.dataset.resumen !== id;
+    }
+  }
+
+  function filtrar() {
+    const datos = new FormData(form);
+    const palabras = normalizar(String(datos.get('q') ?? ''))
+      .split(/\s+/)
+      .filter(Boolean);
+    const categoria = String(datos.get('categoria') ?? '');
+    const departamento = String(datos.get('departamento') ?? '');
+    const visibles = filas.filter((fila) => {
+      const pasa =
+        palabras.every((p) => fila.dataset.texto!.includes(p)) &&
+        (!categoria || fila.dataset.categoria === categoria) &&
+        (!departamento || fila.dataset.departamento === departamento);
+      fila.hidden = !pasa;
+      return pasa;
+    });
+    conteo.textContent = visibles.length === 1 ? '1 resultado' : `${visibles.length} resultados`;
+    vacio.hidden = visibles.length > 0;
+    vacio.classList.toggle('hidden', visibles.length > 0);
+    const elegida = filas.find((f) => f.hasAttribute('data-elegido'));
+    if (visibles.length > 0 && (!elegida || elegida.hidden)) elegir(visibles[0].dataset.fila!);
+  }
+
+  form.addEventListener('input', filtrar);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  for (const boton of document.querySelectorAll<HTMLButtonElement>('[data-elegir]')) {
+    boton.addEventListener('click', () => elegir(boton.dataset.elegir!));
+  }
+</script>
