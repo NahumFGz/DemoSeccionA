@@ -1,0 +1,24 @@
+name: Validar
+
+# El gate, en una máquina limpia: `pnpm validar` (astro check, formato, unitarios y build). Lo
+# llaman ci.yml (PR) y deploy.yml (antes de construir la imagen).
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm validar

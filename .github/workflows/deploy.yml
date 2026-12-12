@@ -1,0 +1,174 @@
+# Al VPS de MixelNodes en cada push a `master` (el release desde dev, skill flujo-git). Skill despliegue.
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-demo-seccion-a
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  # El owner de GHCR en minúsculas y a mano: GHCR rechaza mayúsculas.
+  IMAGEN: ghcr.io/nahumfgz/demo-seccion-a
+  DIR_VPS: /srv/apps/demo-seccion-a
+  URL_PUBLICA: https://secciona.gaaato.com
+
+jobs:
+  validar:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validar.yml
+
+  # Cada release sube la versión del package.json (skill flujo-git, «Release»). El deploy que sale
+  # bien etiqueta v<versión>; si esa etiqueta ya está en otro commit, el release no subió la
+  # versión: se frena antes de construir. Un re-run del mismo commit pasa.
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.leer.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Comprobar que la versión es nueva
+        id: leer
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Con un tag anotado, la última línea es el commit al que apunta (^{}).
+          ya=$(git ls-remote --tags origin "refs/tags/v$version" "refs/tags/v$version^{}" | tail -1 | cut -f1)
+          if [ -n "$ya" ] && [ "$ya" != "$GITHUB_SHA" ]; then
+            echo "::error::La v$version ya se desplegó (commit ${ya:0:8}). Sube la versión en package.json (skill flujo-git, «Release»)."
+            exit 1
+          fi
+          echo "Versión a desplegar: v$version"
+
+  build:
+    needs: [validar, version]
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          build-args: COMMIT=${{ github.sha }}
+          # Solo la etiqueta del commit: es la que escribe el deploy en compose.yml.
+          tags: ${{ env.IMAGEN }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: [build, version]
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # el tag de la versión, al final
+    steps:
+      - name: Comprobar el alta
+        id: alta
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ] || [ -z "$GHCR_TOKEN" ]; then
+            echo "::warning::Faltan secrets del VPS: se salta el deploy. La imagen ya está en GHCR. El alta, en la skill despliegue."
+            echo "saltar=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.alta.outputs.saltar != 'true'
+
+      - name: Configurar SSH
+        if: steps.alta.outputs.saltar != 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      # Al servidor va compose.yml con la etiqueta de este commit en lugar de ${IMAGEN_COMMIT:-latest}.
+      - name: Subir compose.yml
+        if: steps.alta.outputs.saltar != 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          sed "s/\${IMAGEN_COMMIT:-latest}/${GITHUB_SHA}/g" compose.yml > compose.desplegado.yml
+          grep -q "image: ${IMAGEN}:${GITHUB_SHA}\$" compose.desplegado.yml \
+            || { echo "::error::La imagen de compose.yml tiene que terminar en :\${IMAGEN_COMMIT:-latest}"; exit 1; }
+          ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" "mkdir -p $DIR_VPS"
+          scp -i ~/.ssh/deploy_key compose.desplegado.yml "$VPS_USER@$VPS_HOST:$DIR_VPS/compose.yml"
+
+      - name: Deploy
+        if: steps.alta.outputs.saltar != 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" bash -s <<EOF
+            set -e
+            cd $DIR_VPS
+            # El package de GHCR es privado: login solo para el pull, y el logout lo borra siempre.
+            echo '$GHCR_TOKEN' | docker login ghcr.io -u '$GHCR_USERNAME' --password-stdin
+            trap 'docker logout ghcr.io >/dev/null' EXIT
+            docker compose pull
+            docker logout ghcr.io
+            docker compose up -d --remove-orphans --wait --wait-timeout 60
+            # Las imágenes de deploys anteriores de este proyecto, fuera.
+            for etiqueta in \$(docker images "$IMAGEN" --format '{{.Tag}}' | grep -vx -e '$GITHUB_SHA' -e '<none>' || true); do
+              docker rmi "$IMAGEN:\$etiqueta" >/dev/null || true
+            done
+            docker image prune -f >/dev/null
+            echo "deploy completo"
+          EOF
+
+      # Que lo que responde en la URL pública sea este commit (Cloudflare, Caddy, el contenedor).
+      - name: Comprobar lo desplegado
+        if: steps.alta.outputs.saltar != 'true'
+        run: |
+          for intento in 1 2 3 4 5 6; do
+            commit=$(curl -fsS -m 10 "${URL_PUBLICA%/}/version" | jq -r '.commit') || commit=''
+            if [ "$commit" = "$GITHUB_SHA" ]; then
+              echo "En producción: v${{ needs.version.outputs.version }} ($GITHUB_SHA)"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::${URL_PUBLICA%/}/version responde ${commit:-(nada)}, no $GITHUB_SHA."
+          exit 1
+
+      # El tag sale solo de un deploy que respondió con su commit: v<versión> es lo que corrió.
+      - name: Etiquetar la versión
+        if: steps.alta.outputs.saltar != 'true'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "v$VERSION ya estaba (un re-run del mismo commit)."
+          else
+            git tag "v$VERSION" "$GITHUB_SHA"
+            git push origin "v$VERSION"
+          fi

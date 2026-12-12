@@ -1,0 +1,15 @@
+name: CI
+
+# Lo normal es unir en local, sin PR (skill flujo-git): un push a dev no corre nada. Si se abre
+# un PR hacia dev o master, corre el gate. El único que despliega es deploy.yml (push a master),
+# que corre el mismo gate antes.
+on:
+  pull_request:
+    branches: [dev, master]
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    uses: ./.github/workflows/validar.yml

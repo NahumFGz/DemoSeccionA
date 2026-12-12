@@ -1,0 +1,7 @@
+# Solo local: construye la imagen y la publica en http://localhost:4330. Docker la mergea sola con
+# compose.yml (sin -f) y nunca sale de la máquina. Requiere la red: docker network create proxy
+services:
+  web:
+    build: .
+    ports:
+      - '4330:3000'
