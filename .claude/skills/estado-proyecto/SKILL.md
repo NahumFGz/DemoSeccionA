@@ -14,11 +14,9 @@ Es el único lugar donde está; se pone al día al cerrar cada cambio (skill
 
 - **Fase:** la base, sin contenido propio.
 - **En curso:** ninguna rama.
-- **Sigue:** definir el contenido y las páginas de la demo, y el primer release a `master`
-  (skill flujo-git): el alta en el VPS de MixelNodes ya está (DNS, el bloque de Caddy y los
-  secrets).
-- **Producción:** `https://secciona.gaaato.com`, todavía sin deploy (Caddy responde 502 hasta que
-  el contenedor exista).
+- **Sigue:** definir el contenido y las páginas de la demo.
+- **Producción:** v0.1.0 en `https://secciona.gaaato.com` (release `3260b04`, 2026-12-11): la
+  base, con el título y la fecha del build.
 - **Vence:** el `GHCR_TOKEN` del repo, el **2027-01-10**: renovarlo antes (skill despliegue,
   `references/secrets.md`), o el deploy falla en el `docker login`.
 
@@ -31,8 +29,8 @@ Un renglón por página o pieza, con lo que el visitante ve hoy.
   Automático al pie de cada página; las fechas de Lima (`src/lib/fecha.ts`).
 - **Inicio** (`/`): el título de la demo y la fecha del build.
 - **Deploy:** la imagen (nginx sin root sirviendo `dist/`, `/version` con el commit),
-  `compose.yml` y `deploy.yml` al VPS de MixelNodes en cada release a `master`; se salta mientras
-  falten los secrets.
+  `compose.yml` y `deploy.yml` al VPS de MixelNodes en cada release a `master`; el alta está hecha
+  (DNS, Caddy y secrets).
 
 ## Las decisiones
 
