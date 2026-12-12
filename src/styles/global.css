@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+
+/* Tailwind busca clases en todo el repo salvo lo que ignora git: las skills no son de la web, y la
+   imagen de Docker no las trae (así el CSS sale igual en local y en el build). */
+@source not '../../.claude';
+
+/* El tema es la clase `dark` en <html> (lib/tema.ts): `dark:` responde a ella, no a
+   `prefers-color-scheme`. Automático lo resuelve el script del tema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Los colores van con estos tokens (`bg-fondo`, `text-texto`, `border-borde`…), que cambian solos
+   con el tema: nunca `dark:` con un color suelto. Un color nuevo entra acá, con su par oscuro. */
+@theme {
+  --color-fondo: #ffffff;
+  --color-superficie: #f4f4f5;
+  --color-texto: #18181b;
+  --color-tenue: #71717a;
+  --color-borde: #e4e4e7;
+  --color-acento: #2563eb;
+  --color-sobre-acento: #ffffff;
+}
+
+.dark {
+  --color-fondo: #09090b;
+  --color-superficie: #18181b;
+  --color-texto: #fafafa;
+  --color-tenue: #a1a1aa;
+  --color-borde: #27272a;
+  --color-acento: #60a5fa;
+  --color-sobre-acento: #09090b;
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}

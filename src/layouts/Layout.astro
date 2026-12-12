@@ -1,0 +1,37 @@
+---
+import '../styles/global.css';
+import InterruptorDeTema from '../components/InterruptorDeTema.astro';
+import { SCRIPT_DEL_TEMA } from '../lib/tema';
+
+interface Props {
+  titulo: string;
+  descripcion?: string;
+}
+
+const { titulo, descripcion } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es-PE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="generator" content={Astro.generator} />
+    {descripcion && <meta name="description" content={descripcion} />}
+    <title>{titulo}</title>
+    <!-- Antes del primer pintado: sin él, el tema oscuro parpadea en claro al cargar. -->
+    <script is:inline set:html={SCRIPT_DEL_TEMA} />
+  </head>
+  <body class="flex min-h-dvh flex-col bg-fondo text-texto antialiased">
+    <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+      <slot />
+    </main>
+    <footer class="border-t border-borde">
+      <div class="mx-auto flex max-w-5xl justify-end px-4 py-4">
+        <InterruptorDeTema />
+      </div>
+    </footer>
+  </body>
+</html>
