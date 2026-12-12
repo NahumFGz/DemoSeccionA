@@ -18,8 +18,8 @@ Es el único lugar donde está; se pone al día al cerrar cada cambio (skill
   Bases y arma los JSON de lo que viene en texto; sin unir.
 - **Sigue:** unir el script a `dev` y decidir si se agrega OCR: de 17 Bases bajadas, solo 4
   traían el TDR en texto.
-- **Producción:** v0.2.0 en `https://secciona.gaaato.com` (release `e4e7787`, 2026-12-11): el
-  catálogo de TDR con los tres primeros procesos.
+- **Producción:** v0.3.0 en `https://secciona.gaaato.com` (release `e1d7885`, 2026-12-11): el
+  catálogo de TDR con 10 procesos y la ficha de cada uno.
 - **Vence:** el `GHCR_TOKEN` del repo, el **2027-01-10**: renovarlo antes (skill despliegue,
   `references/secrets.md`), o el deploy falla en el `docker login`.
 
